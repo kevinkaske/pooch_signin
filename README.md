@@ -91,8 +91,9 @@ class AccountController extends ApplicationController{
 <?php includePartial('signin/_account'); ?>
 ```
 
-Adding a method takes the person through that method's sign-in, made fresh (an OAuth provider asks them to sign in
-again rather than reusing a remembered session). A sign-in that already belongs to another account is never moved.
+Adding a method takes the person through that method's sign-in, made fresh. How fresh depends on the provider: some
+ask for the password again, but Google only has them choose their account, so someone using a browser that's already
+signed in to Google can pass. A sign-in that already belongs to another account is never moved.
 
 ## Settings
 
@@ -163,9 +164,12 @@ $this->signinComplete('google', $claims['sub'], array(
 - Set `email_verified` to `true` only when the method has proved the person controls the address. It's what allows
   the connect offer.
 - `fresh`: while `$this->signinNeedsFreshSignIn('google')` is true, the person is adding this method or confirming an
-  account, so make them sign in again at the provider (for OAuth, `prompt=login` and `max_age=0`) and pass
-  `'fresh' => true`. Adding and confirming are refused without it. A method that always asks for proof, such as a
-  password, can always pass `true`.
+  account, so make them sign in again and pass `'fresh' => true`. With an OAuth provider, ask for the strongest check
+  it supports: `prompt=login` and `max_age=0` where they work, and check `auth_time` if it sends one. Google [doesn't
+  support asking people to sign in again](https://developers.google.com/identity/siwg/security-bundle), so there use
+  `prompt=select_account`, and say so in your plugin's README. Never pass `true` for a sign-in that started before the
+  person asked to add or confirm, or that the provider finished without showing them anything. Adding and confirming
+  are refused without it. A method that always asks for proof, such as a password, can always pass `true`.
 - When the method fails (canceled, a bad code), call `$this->signinFailed('google', 'Sign-in was canceled.')`. It
   shows the message where the person started.
 

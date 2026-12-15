@@ -2,6 +2,9 @@
 
 What changed in each release of pooch_signin.
 
+## Unreleased
+- The README says what counts as a fresh sign-in when a provider, such as Google, can't make people sign in again.
+
 ## [0.1.0] - 2026-12-15
 The first version: accounts that any number of sign-in methods can share.
 

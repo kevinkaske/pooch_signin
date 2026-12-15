@@ -9,8 +9,8 @@ namespace PoochSignin;
  * sign-in is connected to it ('confirm'). Kept in the session for 15 minutes.
  *
  * Method plugins only need needsFreshSignIn(): while it's true, make the person sign in again
- * at the provider (for OAuth, prompt=login and max_age=0) instead of reusing a remembered
- * session, and pass 'fresh' => true in the profile to signinComplete().
+ * at the provider (for OAuth, the strongest check it supports: see the README) instead of
+ * reusing a remembered session, and pass 'fresh' => true in the profile to signinComplete().
  */
 final class Intent
 {
