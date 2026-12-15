@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Give your Pooch app one account system and a choice of sign-in methods. Offer Google sign-in, one-time email links, or both.">
+  <meta name="theme-color" content="#ff6e48">
+  <title>Pooch Sign-in — One account, many ways in</title>
+  <link rel="icon" href="assets/emma.webp" type="image/webp">
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <nav aria-label="Main navigation">
+        <a class="wordmark" href="./">pooch<span>.</span> sign-in</a>
+        <div class="nav-links">
+          <a href="#methods">Methods</a>
+          <a href="https://github.com/kevinkaske/pooch_signin#readme">GitHub</a>
+        </div>
+      </nav>
+      <div class="hero-grid">
+        <div class="pitch">
+          <h1>One account.<br>Many ways in.</h1>
+          <p>Mix and match sign-in methods for your <a href="https://kevinkaske.github.io/pooch/">Pooch</a> app. Offer Google sign-in, one-time email links, or both. Your app uses the same account system either way.</p>
+          <a class="button" href="#get-started">Get started</a>
+        </div>
+        <figure class="mascot">
+          <div class="portrait">
+            <span class="spark spark-top" aria-hidden="true">✦</span>
+            <img src="assets/emma.webp" alt="Illustrated portrait of Emma, the Pooch mascot" width="680" height="680" fetchpriority="high">
+            <span class="spark spark-bottom" aria-hidden="true">✦</span>
+          </div>
+        </figure>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section class="features" id="methods" aria-labelledby="methods-title">
+      <div class="wrap">
+        <h2 id="methods-title">Mix and match sign-in methods</h2>
+        <p class="section-intro">Each <code>pooch_signin_*</code> package adds a method. Install and configure the ones you want to offer.</p>
+        <div class="feature-grid">
+          <article>
+            <h3>Google</h3>
+            <p>Let people sign in with a Google account. You can restrict access to a single Google Workspace domain.</p>
+            <a class="text-link" href="https://github.com/kevinkaske/pooch_signin_google#readme">Set up Google sign-in</a>
+          </article>
+          <article>
+            <h3>Email links</h3>
+            <p>Send a one-time link that expires. People sign in using their inbox without creating a password.</p>
+            <a class="text-link" href="https://github.com/kevinkaske/pooch_signin_passwordless#readme">Set up email-link sign-in</a>
+          </article>
+          <article>
+            <h3>Build your own</h3>
+            <p>Register a custom method and let Pooch Sign-in handle accounts and sessions.</p>
+            <a class="text-link" href="https://github.com/kevinkaske/pooch_signin#writing-a-sign-in-method">Write a method plugin</a>
+          </article>
+        </div>
+        <p class="section-intro">People can add another method to an existing account. By default, connecting a new method requires signing in to the existing account first.</p>
+      </div>
+    </section>
+    <section class="quickstart" id="get-started" aria-labelledby="start-title">
+      <div class="wrap">
+        <h2 id="start-title">Add sign-in to your app</h2>
+        <p>You’ll need PHP 8.3 or newer, Pooch 1.9.3 or newer with sessions enabled, and MySQL or MariaDB.</p>
+        <div class="terminal">
+          <div class="terminal-bar">
+            <span>Terminal</span>
+            <button type="button" id="copy" hidden>Copy</button>
+          </div>
+          <pre tabindex="0" aria-label="Composer install command"><code id="install">composer require kevinkaske/pooch_signin</code></pre>
+          <span class="sr-only" id="copy-status" role="status"></span>
+        </div>
+        <p class="setup-link">Follow the <a class="text-link" href="https://github.com/kevinkaske/pooch_signin#install">core setup guide</a> to add the migration, controller, and views. Then <a class="text-link" href="#methods">choose your methods</a> and follow each plugin’s setup guide.</p>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap footer-grid">
+      <p>Open source under the <a href="https://github.com/kevinkaske/pooch_signin/blob/main/LICENSE">MIT License</a>.</p>
+      <a href="https://www.cedarandcodehq.com">
+        <img src="assets/cedar-and-code.svg" alt="Cedar + Code. Built with purpose." width="195" height="50">
+      </a>
+    </div>
+  </footer>
+</body>
+</html>
