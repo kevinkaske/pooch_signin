@@ -2,7 +2,7 @@
 
 What changed in each release of pooch_signin.
 
-## Unreleased
+## [0.1.0] - 2026-12-15
 The first version: accounts that any number of sign-in methods can share.
 
 - `SignedIn` for every controller: `signinUserId()`, `requireSignIn()`, `signinAccount()`.
@@ -13,3 +13,5 @@ The first version: accounts that any number of sign-in methods can share.
   the trimmed, lowercased address for methods where the email address is the identity.
 - "Make a separate account instead" goes back to the connect page with a message when a unique index, such as one on
   `users.email`, refuses the new user. The README says how to set up an app whose `users.email` is unique.
+
+[0.1.0]: https://github.com/kevinkaske/pooch_signin/releases/tag/v0.1.0
