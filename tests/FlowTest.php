@@ -400,4 +400,181 @@ final class FlowTest extends TestCase
 		$this->stops(fn () => $c->dev());
 		self::assertSame($c->userId(), $this->identities->userFor('dev', 'ana@example.testscript'));
 	}
+
+	private function byEmail(): FakeController
+	{
+		return $this->controller(['accounts_by_email' => true]);
+	}
+
+	private function signedOut(): void
+	{
+		$_SESSION = ['pooch_csrf_token' => 'csrf-test-token'];
+	}
+
+	private static function verified(string $email): array
+	{
+		return ['email' => $email, 'email_verified' => true];
+	}
+
+	private function members(): int
+	{
+		return (int) $this->db->getValue('members', 'COUNT(*)');
+	}
+
+	public function testByEmailAVerifiedAddressReachesTheSameAccountWithEveryMethod(): void
+	{
+		$c = $this->byEmail();
+		$this->complete($c, 'google', 'g-ana', self::verified('Ana@Example.com'));
+		$ana = $c->userId();
+
+		$this->signedOut();
+		$stop = $this->complete($c, 'passwordless', 'ana@example.com', self::verified(' ana@example.com '));
+		self::assertSame('/', $stop->to, 'straight in: no offer');
+		self::assertSame($ana, $c->userId());
+		self::assertNull(Offer::current());
+		self::assertSame(['google', 'passwordless'], $this->identities->methodsFor($ana));
+
+		$this->signedOut();
+		$this->complete($c, 'passwordless', 'ana@example.com', self::verified('ana@example.com'));
+		self::assertSame($ana, $c->userId(), 'and again');
+		self::assertSame(1, $this->members());
+	}
+
+	public function testByEmailLookalikeAddressesAreDifferentAccounts(): void
+	{
+		$c = $this->byEmail();
+		$this->complete($c, 'google', 'g-kim', self::verified('kim@example.com'));
+		$kim = $c->userId();
+		// The database's collation, or Unicode lowercasing (the Kelvin sign), would call these the same
+		foreach (['kím@example.com', "\u{212A}im@example.com"] as $i => $other) {
+			$this->signedOut();
+			$this->complete($c, 'facebook', 'f-'.$i, self::verified($other));
+			self::assertNotNull($c->userId());
+			self::assertNotSame($kim, $c->userId(), $other);
+		}
+		self::assertSame(['google'], $this->identities->methodsFor($kim));
+	}
+
+	public function testByEmailAnUnverifiedAddressNeverMatchesOrOpensAnAccount(): void
+	{
+		$c = $this->byEmail();
+		$this->complete($c, 'google', 'g-ana', self::verified('ana@example.com'));
+		getFlashMessages('error');
+		$messages = [];
+		foreach (['ana@example.com', 'nobody@example.com'] as $email) {
+			foreach ([false, 'true', null] as $i => $claim) {
+				$this->signedOut();
+				$stop = $this->complete($c, 'facebook', "f-{$i}-{$email}", ['email' => $email, 'email_verified' => $claim]);
+				self::assertSame('/login', $stop->to);
+				self::assertNull($c->userId());
+				self::assertNull($this->identities->userFor('facebook', "f-{$i}-{$email}"));
+				$messages = array_merge($messages, $this->errors());
+			}
+		}
+		self::assertCount(1, array_unique($messages), 'the message doesn\'t tell whether the address has an account');
+		self::assertStringContainsString('verify your email', $messages[0]);
+		self::assertSame(1, $this->members());
+
+		$this->signedOut();
+		self::assertSame('/', $this->complete($c, 'facebook', 'f-none', [])->to, 'no email at all: a new account');
+		self::assertSame(2, $this->members());
+	}
+
+	public function testByEmailAnUnverifiedSignInCantPreHijackAnAccount(): void
+	{
+		// Before the setting, an attacker opened an account with the victim's address, unverified
+		$this->complete($this->controller(), 'facebook', 'f-mallory', ['email' => 'victim@example.com', 'email_verified' => false]);
+		$mallory = $this->identities->userFor('facebook', 'f-mallory');
+
+		$c = $this->byEmail();
+		$this->signedOut();
+		$this->complete($c, 'google', 'g-victim', self::verified('victim@example.com'));
+		$victim = $c->userId();
+		self::assertNotNull($victim);
+		self::assertNotSame($mallory, $victim, 'the victim doesn\'t land in the attacker\'s account');
+		self::assertSame(['facebook'], $this->identities->methodsFor($mallory));
+
+		// The attacker still only reaches their own account, even if the address later shows as verified
+		foreach ([false, true] as $claim) {
+			$this->signedOut();
+			$this->complete($c, 'facebook', 'f-mallory', ['email' => 'victim@example.com', 'email_verified' => $claim]);
+			self::assertSame($mallory, $c->userId());
+			self::assertSame([$victim], $this->identities->usersOwningEmail('victim@example.com'));
+		}
+		$this->signedOut();
+		$this->complete($c, 'passwordless', 'victim@example.com', self::verified('victim@example.com'));
+		self::assertSame($victim, $c->userId());
+	}
+
+	public function testByEmailTwoAccountsWithTheAddressAreRefusedNotPicked(): void
+	{
+		$first = $this->identities->signIn('google', 'g-1', self::verified('ana@example.com'), fn (): int => (int) $this->db->insert('members', ['name' => 'one']));
+		$second = $this->identities->signIn('facebook', 'f-1', self::verified('ana@example.com'), fn (): int => (int) $this->db->insert('members', ['name' => 'two']));
+		$c = $this->byEmail();
+
+		// Signing in the old way still works, and doesn't settle who has the address
+		foreach ([['google', 'g-1', $first], ['facebook', 'f-1', $second]] as [$method, $subject, $user]) {
+			$this->signedOut();
+			$this->complete($c, $method, $subject, self::verified('ana@example.com'));
+			self::assertSame($user, $c->userId());
+		}
+		self::assertSame([$first, $second], $this->identities->usersOwningEmail('ana@example.com'));
+
+		$this->signedOut();
+		getFlashMessages('error');
+		$file = (string) tempnam(sys_get_temp_dir(), 'signin');
+		$log = ini_set('error_log', $file);
+		try {
+			$stop = $this->complete($c, 'passwordless', 'ana@example.com', self::verified('ana@example.com'));
+		} finally {
+			ini_set('error_log', (string) $log);
+			$logged = (string) file_get_contents($file);
+			unlink($file);
+		}
+		self::assertSame('/login', $stop->to);
+		self::assertNull($c->userId());
+		self::assertNull($this->identities->userFor('passwordless', 'ana@example.com'));
+		self::assertStringContainsString('More than one account', implode(' ', $this->errors()));
+		self::assertStringContainsString("users {$first}, {$second} share", $logged);
+		self::assertStringNotContainsString('ana@example.com', $logged);
+		self::assertSame(2, $this->members());
+	}
+
+	public function testByEmailASignInIsNeverMovedToAnotherAccount(): void
+	{
+		$c = $this->byEmail();
+		$this->complete($c, 'google', 'g-ana', self::verified('ana@example.com'));
+		$ana = $c->userId();
+		$this->signedOut();
+		$this->complete($c, 'google', 'g-ben', self::verified('ben@example.com'));
+		$ben = $c->userId();
+
+		// Ben's Google address changes to Ana's: still Ben, and the address still leads to Ana
+		$this->signedOut();
+		$this->complete($c, 'google', 'g-ben', self::verified('ana@example.com'));
+		self::assertSame($ben, $c->userId());
+		self::assertSame([$ana], $this->identities->usersOwningEmail('ana@example.com'));
+
+		// Nor can Ben add a sign-in with Ana's address
+		Intent::begin('link', 'facebook', $ben);
+		self::assertSame('/account', $this->complete($c, 'facebook', 'f-ana', ['fresh' => true] + self::verified('ana@example.com'))->to);
+		self::assertNull($this->identities->userFor('facebook', 'f-ana'));
+	}
+
+	public function testByEmailTheOfferPagesAreUnreachable(): void
+	{
+		foreach (['connect', 'confirm', 'separate'] as $action) {
+			$this->signedOut();
+			// Left over from before the setting was turned on
+			Offer::begin('facebook', 'f-ana', self::verified('ana@example.com'), [1], true);
+			$_SERVER['REQUEST_METHOD'] = 'GET';
+			if ($action === 'separate') {
+				$this->post();
+			}
+			$c = $this->byEmail();
+			self::assertSame('/login', $this->stops(fn () => $c->$action())->to, $action);
+			self::assertNull(Offer::current());
+		}
+		self::assertSame(0, $this->members());
+	}
 }

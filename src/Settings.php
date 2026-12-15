@@ -36,6 +36,10 @@ final class Settings
 		// existing account, an unverified email can't open an account, and a method whose email
 		// belongs to another account can't be added. Turns offer_connect on.
 		'one_account_per_email' => false,
+		// The verified email address is the account: a new sign-in with the same one goes straight
+		// into that account, with no offer. It trusts every enabled method's email_verified (see
+		// the README). Turns one_account_per_email on.
+		'accounts_by_email' => false,
 		// Sign in as a test user by typing a name, without any provider. Only when
 		// $config['env'] is 'dev'.
 		'dev_login' => false,
@@ -79,9 +83,10 @@ final class Settings
 				throw new InvalidArgumentException("signin {$name} must be a path in this app, such as '/login'.");
 			}
 		}
-		foreach (['offer_connect', 'one_account_per_email', 'dev_login'] as $name) {
+		foreach (['offer_connect', 'one_account_per_email', 'accounts_by_email', 'dev_login'] as $name) {
 			$settings[$name] = (bool) $settings[$name];
 		}
+		$settings['one_account_per_email'] = $settings['one_account_per_email'] || $settings['accounts_by_email'];
 		$settings['offer_connect'] = $settings['offer_connect'] || $settings['one_account_per_email'];
 		$settings['dev_login'] = $settings['dev_login'] && ($config['env'] ?? 'prod') === 'dev';
 		return $settings;

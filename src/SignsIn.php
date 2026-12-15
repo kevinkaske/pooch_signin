@@ -9,7 +9,9 @@ use RuntimeException;
  * For a sign-in method's controller (which extends your ApplicationController). Once the method
  * has proved who the person is, it calls signinComplete() and the core does the rest: signs them
  * in, creates their user the first time, adds the sign-in to their account, or offers to connect
- * it to an existing account with the same verified email.
+ * it to an existing account with the same verified email (with accounts_by_email, it signs them
+ * straight in to that account). So email_verified must be true only when the method has proved
+ * that the person controls the address: a method that's wrong about it gives accounts away.
  *
  *   $this->signinComplete('google', $claims['sub'], [
  *       'email' => $claims['email'] ?? null,
@@ -123,6 +125,9 @@ trait SignsIn
 	/** A plain sign-in, or for one nobody has used before whose verified email matches an account, the offer to connect */
 	private function signinFinishSignIn(Identities $identities, array $settings, string $method, string $subject, array $profile): void
 	{
+		if ($settings['accounts_by_email']) {
+			$this->signinFinishByEmail($identities, $settings, $method, $subject, $profile);
+		}
 		if ($settings['offer_connect'] && $identities->userFor($method, $subject) === null) {
 			$email = Identities::email($profile);
 			$verified = Identities::emailVerified($profile) === 1;
@@ -139,6 +144,33 @@ trait SignsIn
 			}
 		}
 		$userId = $identities->signIn($method, $subject, $profile, fn (array $p): int => $this->signinNewUser($p, $method));
+		$this->signinStart($userId, $method, $profile);
+	}
+
+	/** A plain sign-in with accounts_by_email: a new sign-in joins the account that has its verified email */
+	private function signinFinishByEmail(Identities $identities, array $settings, string $method, string $subject, array $profile): void
+	{
+		$email = Identities::email($profile);
+		$verified = Identities::emailVerified($profile) === 1;
+		$owners = $verified ? $identities->usersOwningEmail((string) $email) : [];
+		$userId = $identities->userFor($method, $subject);
+		$stored = $profile;
+		if ($userId !== null) {
+			// A known sign-in always reaches its own account. If its address is now another
+			// account's, it's saved as unverified, so the address still leads to one account.
+			if ($owners !== [] && !in_array($userId, $owners, true)) {
+				$stored['email_verified'] = false;
+			}
+		} elseif ($email !== null && !$verified) {
+			// The same message whether or not an account has the address, so this can't be used to find out
+			flash('error', 'Please verify your email address, then sign in again. If you already have an account, sign in the way you did before.');
+			$this->redirect($settings['login_path']);
+		} elseif (count($owners) > 1) {
+			error_log('pooch_signin: refused a new '.$method.' sign-in because users '.implode(', ', $owners).' share its verified email. Combine them, or remove the sign-in from all but one.');
+			flash('error', 'More than one account uses this email address. Sign in the way you did before, or contact support to combine them.');
+			$this->redirect($settings['login_path']);
+		}
+		$userId = $identities->signIn($method, $subject, $stored, fn (): int => $owners[0] ?? $this->signinNewUser($profile, $method));
 		$this->signinStart($userId, $method, $profile);
 	}
 

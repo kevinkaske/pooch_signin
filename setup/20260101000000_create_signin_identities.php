@@ -20,7 +20,7 @@ final class CreateSigninIdentities extends AbstractMigration
 			user_id BIGINT UNSIGNED NOT NULL,
 			method VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
 			subject VARBINARY(255) NOT NULL COMMENT 'The method''s id for the person, compared byte for byte',
-			email VARCHAR(320) NULL COMMENT 'Contact only. Never used to find or link accounts.',
+			email VARCHAR(320) NULL COMMENT 'Finds accounts only when verified, and only with accounts_by_email or the connect offer',
 			email_verified TINYINT(1) NOT NULL DEFAULT 0,
 			created_at DATETIME(6) NOT NULL,
 			last_used_at DATETIME(6) NULL,

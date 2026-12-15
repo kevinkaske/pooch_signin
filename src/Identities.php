@@ -13,8 +13,9 @@ use Throwable;
 /**
  * Maps sign-ins (a method and that method's id for the person) to the app's users.
  *
- * The method and subject must match exactly, case and accents included. Email is contact
- * information only: a matching email never signs anyone in or links an account by itself.
+ * The method and subject must match exactly, case and accents included. Nothing here signs
+ * anyone in or links an account by email: SignsIn does that, only for verified emails and only
+ * with the accounts_by_email setting.
  * A sign-in that belongs to another user is never moved: accounts are never merged here.
  *
  * $profile, given with each sign-in, may hold:
@@ -105,6 +106,24 @@ final class Identities
 		}
 		$rows = $this->db->rawQuery("SELECT DISTINCT `{$this->userColumn}` AS user_id FROM `{$this->table}` WHERE email = ? AND email_verified = 1 ORDER BY user_id", [$email]);
 		return is_array($rows) ? array_map(fn (array $r): int => (int) $r['user_id'], $rows) : [];
+	}
+
+	/**
+	 * Users whose verified email is this address, for accounts_by_email. Only A-Z and a-z are
+	 * treated alike. usersWithVerifiedEmail() compares as the database does, where "aná@" equals
+	 * "ana@": fine for a suggestion, but here it would let one address into another's account.
+	 *
+	 * @return list<int>
+	 */
+	public function usersOwningEmail(string $email): array
+	{
+		$email = strtolower(trim($email));
+		if ($email === '') {
+			return [];
+		}
+		$rows = $this->db->rawQuery("SELECT `{$this->userColumn}` AS user_id, email FROM `{$this->table}` WHERE email = ? AND email_verified = 1 ORDER BY user_id", [$email]);
+		$same = array_filter(is_array($rows) ? $rows : [], fn (array $r): bool => strtolower(trim((string) $r['email'])) === $email);
+		return array_values(array_unique(array_map(fn (array $r): int => (int) $r['user_id'], $same)));
 	}
 
 	/** @return list<array<string,mixed>> the user's sign-ins, oldest first, with user_id for the user column */

@@ -3,6 +3,13 @@
 What changed in each release of pooch_signin.
 
 ## Unreleased
+This will be 0.2.0.
+
+- New setting `accounts_by_email`, off by default: the verified email address is the account, so every method with the
+  same one signs in to the same account without the connect offer. Unverified emails never match, and can't open an
+  account. Read "One account per address" in the README before turning it on.
+- For method plugins: the README spells out what `email_verified` must mean, because with `accounts_by_email` it alone
+  opens an account.
 - The README says what counts as a fresh sign-in when a provider, such as Google, can't make people sign in again.
 
 ## [0.1.0] - 2026-12-15

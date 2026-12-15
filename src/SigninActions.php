@@ -170,6 +170,10 @@ trait SigninActions
 	/** The pending offer, or back to sign-in when there is none */
 	private function signinOffer(): array
 	{
+		// With accounts_by_email there are no offers: this drops one made before it was turned on
+		if ($this->signinSettings()['accounts_by_email']) {
+			Offer::clear();
+		}
 		$offer = Offer::current();
 		if ($offer === null) {
 			flash('error', 'That sign-in expired. Please sign in again.');

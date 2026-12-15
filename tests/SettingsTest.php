@@ -36,6 +36,14 @@ final class SettingsTest extends TestCase
 		self::assertTrue($settings['offer_connect']);
 	}
 
+	public function testAccountsByEmailIsOffByDefaultAndTurnsOnStrictMode(): void
+	{
+		self::assertFalse(Settings::fromConfig([])['accounts_by_email']);
+		self::assertFalse(Settings::fromConfig(['signin' => ['one_account_per_email' => true]])['accounts_by_email']);
+		$settings = Settings::fromConfig(['signin' => ['accounts_by_email' => true, 'one_account_per_email' => false]]);
+		self::assertTrue($settings['one_account_per_email']);
+	}
+
 	public function testDevLoginOnlyInDevelopment(): void
 	{
 		self::assertTrue(Settings::fromConfig(['env' => 'dev', 'signin' => ['dev_login' => true]])['dev_login']);
