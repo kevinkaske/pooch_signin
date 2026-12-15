@@ -1,0 +1,33 @@
+{
+	"name": "kevinkaske/pooch_signin",
+	"description": "Sign-in for Pooch apps: accounts that any number of sign-in methods (Google, passwords, email links...) can share",
+	"type": "library",
+	"license": "MIT",
+	"minimum-stability": "dev",
+	"prefer-stable": true,
+	"authors": [
+		{
+			"name": "Kevin Kaske"
+		}
+	],
+	"require": {
+		"php": ">=8.3",
+		"kevinkaske/pooch": "^1.9.3"
+	},
+	"require-dev": {
+		"phpunit/phpunit": "^13.4"
+	},
+	"autoload": {
+		"psr-4": {
+			"PoochSignin\\": "src/"
+		}
+	},
+	"autoload-dev": {
+		"psr-4": {
+			"PoochSignin\\Tests\\": "tests/"
+		}
+	},
+	"scripts": {
+		"test": "phpunit"
+	}
+}

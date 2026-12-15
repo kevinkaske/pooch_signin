@@ -1,0 +1,161 @@
+# pooch_signin
+
+Accounts for [Pooch](https://github.com/kevinkaske/pooch) apps that any number of sign-in methods can share. This is the
+core: it keeps track of who is signed in and which sign-ins belong to which user. The methods themselves (Google,
+Facebook, passwords, email links...) come from their own plugins, and an app can offer any mix of them.
+
+- One account, many ways in: people can add a method to their account, and remove one (never the last).
+- Sign-ins are matched exactly by method and that method's id for the person. An email address never signs anyone in,
+  and never joins two sign-ins by itself.
+- When a new sign-in has the same verified email as an existing account, the core offers to connect them. The
+  person has to sign in to the existing account first, so nobody can take over an account by showing up with its email.
+- A fresh session id on every sign-in and sign-out. Return paths only ever lead to a page on your site.
+- A test sign-in for development, so you can build the rest of your app before setting up any provider.
+
+Needs Pooch 1.9.3 or later, with sessions on (`$config['sessions'] = true`), and MySQL or MariaDB.
+
+## Install
+
+```shell
+composer require kevinkaske/pooch_signin
+```
+
+Then copy the files in `vendor/kevinkaske/pooch_signin/setup/`:
+
+1. `20260101000000_create_signin_identities.php` to `db/migrations/` (rename the timestamp to now), and run
+   `vendor/bin/phinx migrate`. It expects a `users` table with a `BIGINT UNSIGNED` id.
+2. `signin_controller.php` to `controllers/`.
+3. `views/signin/` to `views/signin/`.
+4. Add the trait and `signinCreateUser()` to your `controllers/application_controller.php`, as in
+   `application_controller_example.php`:
+
+```php
+class ApplicationController extends Controller{
+	use PoochSignin\SignedIn;
+
+	//Called the first time someone uses a sign-in nobody has used before. Return the new user's id.
+	protected function signinCreateUser(array $profile): int {
+		return (int) $this->db->insert('users', array(
+			'name' => isset($profile['name']) ? mb_substr((string) $profile['name'], 0, 190) : null,
+			'email' => isset($profile['email']) ? $profile['email'] : null, //contact only
+			'created_at' => gmdate('Y-m-d H:i:s'),
+		));
+	}
+}
+```
+
+Never look up an existing user by email in `signinCreateUser()`: a matching email isn't proof that it's the same person.
+The core's connect offer handles that safely.
+
+The sign-in page is `/signin`. To also answer `/login` (the default `login_path`), add a route:
+```php
+$config['routes'] = array(
+	array('/login', 'signin', 'index'),
+);
+```
+
+Then install at least one method plugin, or turn on the test sign-in while you build (see Settings).
+
+## Using it
+
+In any controller:
+
+```php
+$userId = $this->signinUserId();     //the signed-in user's id, or null
+$userId = $this->requireSignIn();    //or send them to sign in, and back here afterwards
+```
+
+A link to the sign-in page can say where to come back to: `/signin?return=/orders/5`. Sign-out is a form, so other sites
+can't sign people out:
+
+```php
+<form method="post" action="<?php echo h(basePath()); ?>/signin/logout">
+	<?php echo csrfField(); ?>
+	<button type="submit">Sign out</button>
+</form>
+```
+
+### An account page
+
+`signinAccount()` lists the user's sign-ins and the methods they can add. `views/signin/_account.php` shows them, with
+Add links and Remove buttons:
+
+```php
+class AccountController extends ApplicationController{
+	function index(){
+		$this->values['signin'] = $this->signinAccount($this->requireSignIn());
+	}
+}
+```
+```php
+<?php includePartial('signin/_account'); ?>
+```
+
+Adding a method takes the person through that method's sign-in, made fresh (an OAuth provider asks them to sign in
+again rather than reusing a remembered session). A sign-in that already belongs to another account is never moved.
+
+## Settings
+
+All optional, in `$config['signin']`:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `methods` | `null` | The method names to offer, in order, such as `array('google', 'passwordless')`. `null` offers every installed method. |
+| `session_key` | `'user_id'` | The `$_SESSION` key holding the signed-in user's id. |
+| `identities_table` | `'signin_identities'` | The table from the migration. |
+| `user_column` | `'user_id'` | Its column holding the user's id. |
+| `login_path` | `'/login'` | Where `requireSignIn()` sends people. |
+| `after_sign_in` | `'/'` | Where people go after signing in, when there's nowhere to return to. |
+| `after_sign_out` | `'/'` | Where people go after signing out. |
+| `account_path` | `'/account'` | Your account page, where adding and removing methods return to. |
+| `connect_path` | `'/signin/connect'` | The page offering to connect a new sign-in to an existing account. |
+| `offer_connect` | `true` | Offer to connect a new sign-in whose verified email matches an existing account, instead of quietly making a second account. |
+| `one_account_per_email` | `false` | Never let two accounts share a verified email. Such a sign-in must connect to the existing account, a new sign-in with an unverified email can't open an account, and a method whose email belongs to another account can't be added. Turns `offer_connect` on. |
+| `dev_login` | `false` | Adds a test sign-in that asks only for a name. It's only used when `$config['env']` is `'dev'`. |
+
+## Writing a sign-in method
+
+A method plugin registers its method once, from a file in its `composer.json` `autoload.files`:
+
+```php
+PoochSignin\Methods::register(new PoochSignin\Method(
+	'google',          //its name: stored with every sign-in, so never change it
+	'Google',          //what people see
+	'/google/start',   //the page in the app that starts it
+	null               //or a view such as 'passwordless/_form' to show on the sign-in page instead of a button
+));
+```
+
+Its controller extends the app's `ApplicationController` and uses `PoochSignin\SignsIn`. Once it has proved who the
+person is, it hands over to the core with one call, which signs them in (or adds the method to their account, or
+offers to connect) and redirects:
+
+```php
+$this->signinComplete('google', $claims['sub'], array(
+	'email' => $claims['email'] ?? null,
+	'email_verified' => ($claims['email_verified'] ?? false) === true,
+	'name' => $claims['name'] ?? null,
+	'fresh' => $forcedFreshSignIn,
+));
+```
+
+- The subject (`$claims['sub']` here) is the method's own stable id for the person, up to 255 bytes. It's matched
+  exactly. Use the provider's account id, never an email address or display name, which can change hands.
+- Set `email_verified` to `true` only when the method has proved the person controls the address. It's what allows
+  the connect offer.
+- `fresh`: while `$this->signinNeedsFreshSignIn('google')` is true, the person is adding this method or confirming an
+  account, so make them sign in again at the provider (for OAuth, `prompt=login` and `max_age=0`) and pass
+  `'fresh' => true`. Adding and confirming are refused without it. A method that always asks for proof, such as a
+  password, can always pass `true`.
+- When the method fails (canceled, a bad code), call `$this->signinFailed('google', 'Sign-in was canceled.')`. It
+  shows the message where the person started.
+
+## Tests
+
+```shell
+composer install
+vendor/bin/phpunit
+```
+
+The database tests use MySQL at 127.0.0.1 as root with no password, in a database named `pooch_signin_test`. Set
+`DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD` and `DB_TEST_DATABASE` to use another. Without a server they're skipped.
