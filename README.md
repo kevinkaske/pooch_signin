@@ -1,5 +1,7 @@
 # pooch_signin
 
+[Pooch Sign-in website](https://kevinkaske.github.io/pooch_signin/)
+
 Accounts for [Pooch](https://github.com/kevinkaske/pooch) apps that any number of sign-in methods can share. This is the
 core: it keeps track of who is signed in and which sign-ins belong to which user. The methods themselves (Google,
 Facebook, passwords, email links...) come from their own plugins, and an app can offer any mix of them.
