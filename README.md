@@ -140,7 +140,11 @@ $this->signinComplete('google', $claims['sub'], array(
 ```
 
 - The subject (`$claims['sub']` here) is the method's own stable id for the person, up to 255 bytes. It's matched
-  exactly. Use the provider's account id, never an email address or display name, which can change hands.
+  exactly, so always send it in the same form.
+  - For a provider such as Google or Facebook, use its account id, never an email address or display name, which can
+    change hands.
+  - For a method where the address itself is the identity, such as email links or a password with an email address, use
+    the address, trimmed and lowercased.
 - Set `email_verified` to `true` only when the method has proved the person controls the address. It's what allows
   the connect offer.
 - `fresh`: while `$this->signinNeedsFreshSignIn('google')` is true, the person is adding this method or confirming an
