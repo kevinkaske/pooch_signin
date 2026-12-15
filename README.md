@@ -113,6 +113,21 @@ All optional, in `$config['signin']`:
 | `one_account_per_email` | `false` | Never let two accounts share a verified email. Such a sign-in must connect to the existing account, a new sign-in with an unverified email can't open an account, and a method whose email belongs to another account can't be added. Turns `offer_connect` on. |
 | `dev_login` | `false` | Adds a test sign-in that asks only for a name. It's only used when `$config['env']` is `'dev'`. |
 
+### If `users.email` is unique
+
+By default two accounts can have the same email: someone can choose "Make a separate account instead" on the connect
+page, and a new sign-in with an unverified email always gets its own account. With a unique index on `users.email`, the
+insert in `signinCreateUser()` fails in both cases. Either:
+
+- drop the unique index (the email there is only contact information), or
+- set `one_account_per_email` to `true`, which removes that button and refuses new accounts with unverified emails.
+
+Without either, the separate account button returns to the connect page with a message, and a new sign-in with an
+unverified email that's already in `users` is an error.
+
+`one_account_per_email` only knows about emails from sign-ins. If `users` already had rows before you installed
+pooch_signin, a new sign-in with one of their emails still fails on the index until that user has a verified sign-in.
+
 ## Writing a sign-in method
 
 A method plugin registers its method once, from a file in its `composer.json` `autoload.files`:

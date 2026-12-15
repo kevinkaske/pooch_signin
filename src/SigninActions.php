@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace PoochSignin;
 
+use mysqli_sql_exception;
+
 /**
  * The core's pages, for controllers/signin_controller.php (setup/ has one):
  *
@@ -108,9 +110,18 @@ trait SigninActions
 			flash('error', 'An account with this email already exists. Sign in the way you did before to connect to it.');
 			$this->redirect($settings['connect_path']);
 		}
-		Offer::clear();
 		$identities = Identities::fromSettings($this->db, $settings);
-		$userId = $identities->signIn($offer['method'], $offer['subject'], $offer['profile'], fn (array $p): int => $this->signinNewUser($p, $offer['method']));
+		try {
+			$userId = $identities->signIn($offer['method'], $offer['subject'], $offer['profile'], fn (array $p): int => $this->signinNewUser($p, $offer['method']));
+		} catch (mysqli_sql_exception $e) {
+			// 1062, a duplicate key: most likely a unique index on the app's email column. Anything else is a real error.
+			if ($e->getCode() !== 1062) {
+				throw $e;
+			}
+			error_log('pooch_signin: could not make a separate account: '.$e->getMessage().'. If users.email has a unique index, set one_account_per_email (see the README).');
+			flash('error', 'A separate account couldn\'t be made with this email. Sign in the way you did before to connect to your account.');
+			$this->redirect($settings['connect_path']);
+		}
 		$this->signinStart($userId, $offer['method'], $offer['profile']);
 	}
 

@@ -21,6 +21,8 @@ final class FakeController
 	public int $newSessionIds = 0;
 	/** @var list<array{int,string}> */
 	public array $signedInHooks = [];
+	/** Replaces signinCreateUser()'s insert when set */
+	public ?\Closure $createUser = null;
 
 	public function __construct(public MysqliDb $db, public array $config)
 	{
@@ -53,6 +55,9 @@ final class FakeController
 
 	protected function signinCreateUser(array $profile): int
 	{
+		if ($this->createUser !== null) {
+			return ($this->createUser)($profile);
+		}
 		return (int) $this->db->insert('members', ['name' => $profile['method'].':'.($profile['name'] ?? '')]);
 	}
 

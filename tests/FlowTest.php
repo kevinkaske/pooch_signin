@@ -190,6 +190,48 @@ final class FlowTest extends TestCase
 		self::assertNull($this->identities->userFor('passwordless', 'ana@example.com'));
 	}
 
+	public function testASeparateAccountTheAppsUniqueEmailIndexRefusesGoesBackToTheOffer(): void
+	{
+		$this->db->rawQuery('ALTER TABLE members ADD email VARCHAR(190) NULL UNIQUE');
+		$c = $this->controller();
+		$c->createUser = fn (array $p): int => (int) $this->db->insert('members', ['email' => $p['email']]);
+		$this->complete($c, 'google', 'g-ana', ['email' => 'ana@example.com', 'email_verified' => true]);
+		$ana = $c->userId();
+		$_SESSION = ['pooch_csrf_token' => 'csrf-test-token'];
+		$this->complete($c, 'facebook', 'f-ana', ['email' => 'ana@example.com', 'email_verified' => true]);
+
+		$this->post();
+		$log = ini_set('error_log', '/dev/null');
+		try {
+			$stop = $this->stops(fn () => $c->separate());
+		} finally {
+			ini_set('error_log', (string) $log);
+		}
+		self::assertSame('/signin/connect', $stop->to);
+		self::assertStringContainsString('couldn\'t be made', implode(' ', $this->errors()));
+		self::assertNull($c->userId());
+		self::assertNull($this->identities->userFor('facebook', 'f-ana'));
+		self::assertSame(1, (int) $this->db->getValue('members', 'COUNT(*)'));
+
+		// The offer still stands, so they can connect instead
+		Intent::begin('confirm', 'google', null);
+		$this->complete($c, 'google', 'g-ana', ['fresh' => true]);
+		self::assertSame($ana, $c->userId());
+		self::assertSame($ana, $this->identities->userFor('facebook', 'f-ana'));
+	}
+
+	public function testOtherErrorsMakingASeparateAccountArentHidden(): void
+	{
+		$c = $this->controller();
+		$this->complete($c, 'google', 'g-ana', ['email' => 'ana@example.com', 'email_verified' => true]);
+		$_SESSION = ['pooch_csrf_token' => 'csrf-test-token'];
+		$this->complete($c, 'facebook', 'f-ana', ['email' => 'ana@example.com', 'email_verified' => true]);
+		$c->createUser = fn (array $p): int => (int) $this->db->insert('members', ['no_such_column' => 1]);
+		$this->post();
+		$this->expectException(\mysqli_sql_exception::class);
+		$c->separate();
+	}
+
 	public function testUnverifiedEmailsNeverSuggestAnAccount(): void
 	{
 		$c = $this->controller();
