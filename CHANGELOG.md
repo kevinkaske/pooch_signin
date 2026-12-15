@@ -2,9 +2,7 @@
 
 What changed in each release of pooch_signin.
 
-## Unreleased
-This will be 0.2.0.
-
+## [0.2.0] - 2026-12-15
 - New setting `accounts_by_email`, off by default: the verified email address is the account, so every method with the
   same one signs in to the same account without the connect offer. Unverified emails never match, and can't open an
   account. Read "One account per address" in the README before turning it on.
@@ -24,4 +22,5 @@ The first version: accounts that any number of sign-in methods can share.
 - "Make a separate account instead" goes back to the connect page with a message when a unique index, such as one on
   `users.email`, refuses the new user. The README says how to set up an app whose `users.email` is unique.
 
+[0.2.0]: https://github.com/kevinkaske/pooch_signin/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/kevinkaske/pooch_signin/releases/tag/v0.1.0
